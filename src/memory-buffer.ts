@@ -601,7 +601,14 @@ function align(addr: number, size: number) {
 // always the first allocation, so a clone can resolve it without guessing.
 const FIRST_BLOCK_DATA_BYTE_OFFSET = align(SIZEOF_STATE + SIZEOF_MEM_BLOCK, 8);
 
-export { SIZEOF_STATE, SIZEOF_MEM_BLOCK, FIRST_BLOCK_DATA_BYTE_OFFSET };
+// u32 length of the allocation whose data starts at dataAddress, read from its block header so a read-only thread
+// needs no MemoryBuffer.
+function readAllocationLength(buf: ArrayBufferLike, dataAddress: number): number {
+	const header = new Uint32Array(buf, blockSelfAddress(dataAddress), SIZEOF_MEM_BLOCK / 4);
+	return (Atomics.load(header, MEM_BLOCK_SIZE) - SIZEOF_MEM_BLOCK) / Uint32Array.BYTES_PER_ELEMENT;
+}
+
+export { SIZEOF_STATE, SIZEOF_MEM_BLOCK, FIRST_BLOCK_DATA_BYTE_OFFSET, readAllocationLength };
 
 type Type = 'u8' | 'u8c' | 'i8' | 'u16' | 'i16' | 'u32' | 'i32' | 'f32' | 'f64';
 

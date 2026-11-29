@@ -2,24 +2,11 @@ import AllocatedMemory from './allocated-memory';
 import type { SharedAllocatedMemory } from './allocated-memory';
 import type MemoryHeap from './memory-heap';
 import { getPointer, loadRawPointer, storeRawPointer } from './utils/pointer';
-
-enum CHAR_TYPE {
-	UNDEFINED,
-	ASCII,
-	UTF16,
-}
-const TYPED_ARRAY_MAP = {
-	[CHAR_TYPE.ASCII]: Uint8Array,
-	[CHAR_TYPE.UTF16]: Uint16Array,
-};
-
-const POINTER_INDEX = 0;
-const LENGTH_INDEX = 1;
-const TYPE_INDEX = 2;
+import { CHAR_TYPE, CONSTANT_STRING_ALLOCATE_COUNT, LENGTH_INDEX, POINTER_INDEX, TYPED_ARRAY_MAP, TYPE_INDEX, readConstantString } from './constant-string-reader';
 
 // An immutable SharedString: the value is written once at construction and never changes
 export default class ConstantString {
-	static readonly ALLOCATE_COUNT = 3;
+	static readonly ALLOCATE_COUNT = CONSTANT_STRING_ALLOCATE_COUNT;
 
 	private memory: MemoryHeap;
 	private allocatedMemory: AllocatedMemory;
@@ -49,21 +36,7 @@ export default class ConstantString {
 	}
 
 	private readString(): string {
-		let pointer = loadRawPointer(this.allocatedMemory.data, POINTER_INDEX);
-		if(pointer === 0) {
-			return '';
-		}
-		let { bufferPosition, bufferByteOffset } = getPointer(pointer, this.memory.positionBits);
-
-		// No lock: the value never changes after it is written once, so the memory it points at is never freed or
-		// rewritten underneath us.
-		let charType = Atomics.load(this.allocatedMemory.data, TYPE_INDEX);
-		// @ts-expect-error
-		let typedArray = TYPED_ARRAY_MAP[charType];
-		let bufferLength = Atomics.load(this.allocatedMemory.data, LENGTH_INDEX);
-
-		let data = new typedArray(this.memory.buffers[bufferPosition].buf, bufferByteOffset, bufferLength);
-		return fromCharCodes(data);
+		return readConstantString(this.allocatedMemory.data, this.memory.positionBits, position => this.memory.buffers[position]?.buf) ?? '';
 	}
 	private createString(value: string) {
 		if(value === '') {
@@ -112,20 +85,4 @@ export default class ConstantString {
 		}
 		this.allocatedMemory.free();
 	}
-}
-
-// String.fromCharCode.apply throws a RangeError (Maximum call stack size exceeded) when handed too many
-// arguments at once, so decode large buffers in chunks to support arbitrarily long strings
-function fromCharCodes(data: Uint8Array | Uint16Array): string {
-	const CHUNK_SIZE = 8192;
-	if(data.length <= CHUNK_SIZE) {
-		return String.fromCharCode.apply(null, data as unknown as Array<number>);
-	}
-
-	let string = '';
-	for(let i = 0; i < data.length; i += CHUNK_SIZE) {
-		string += String.fromCharCode.apply(null, data.subarray(i, i + CHUNK_SIZE) as unknown as Array<number>);
-	}
-
-	return string;
 }

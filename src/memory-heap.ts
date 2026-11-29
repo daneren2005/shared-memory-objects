@@ -7,7 +7,7 @@ const MAX_BUFFER_SIZE = Math.pow(2, 31);
 const BUFFER_SIZE_INDEX = 0;
 const BUFFER_COUNT_INDEX = 1;
 const BUFFER_AUTO_GROW_INDEX = 2;
-const BUFFER_POSITION_BITS_INDEX = 3;
+export const BUFFER_POSITION_BITS_INDEX = 3;
 const HEAP_STATE_COUNT = 4;
 export default class MemoryHeap {
 	buffers: Array<MemoryBuffer>;

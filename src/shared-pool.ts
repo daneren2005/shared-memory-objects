@@ -383,3 +383,5 @@ interface SharedPoolMemory {
 }
 
 export type { SharedPoolConfig, SharedPoolMemory };
+// Layout read by SharedPoolView.
+export { TYPE_INDEX as POOL_TYPE_INDEX, MAX_CHUNK_SIZE_INDEX, POINTER_STACK_INDEX };

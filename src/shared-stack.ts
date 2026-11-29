@@ -19,6 +19,7 @@ const DEFAULT_BASE_SEGMENT_LENGTH = 4;
 // was never reachable: past segment 14 a segment's block outgrows a 1MB buffer and allocation throws. Capping segments at
 // what a buffer holds, the honest capacity of 20 segments is getCapacity(20, base, cap) instead.
 const DEFAULT_MAX_SEGMENTS = 20;
+const BASE_ALLOCATE_COUNT = 8;
 
 // The LENGTH word packs an ABA version counter (high bits) with the live count (low LEN_BITS). Both push and pop bump
 // the version on every successful CAS, so the CAS fails on ANY intervening op - the count can never ABA back to the
@@ -38,8 +39,9 @@ const VERSION_STEP = 1 << LEN_BITS;
 // rejects any intervening op, the sequence read stays valid all the way through the publish store below.
 
 export default class SharedStack<T extends NumericArray = Uint32Array> implements Iterable<T[number]> {
-	static readonly BASE_ALLOCATE_COUNT = 8;
-	static readonly DEFAULT_ALLOCATE_COUNT = this.BASE_ALLOCATE_COUNT + DEFAULT_MAX_SEGMENTS;
+	static readonly BASE_ALLOCATE_COUNT = BASE_ALLOCATE_COUNT;
+	// Plain constants rather than `this.BASE_ALLOCATE_COUNT`, which bundlers keep as a side effect along with the class.
+	static readonly DEFAULT_ALLOCATE_COUNT = BASE_ALLOCATE_COUNT + DEFAULT_MAX_SEGMENTS;
 
 	// Largest power-of-two segment length whose block (segmentLength data slots plus an equal run of publish sequences)
 	// still fits in a single buffer. Segments double until they reach this, then stay flat so a segment can always be
@@ -497,3 +499,8 @@ interface SharedStackMemory {
 }
 
 export type { SharedStackConfig, SharedStackMemory };
+// Layout read by SharedPoolView, which walks a pool's chunk-pointer stack without this class.
+export {
+	LENGTH_INDEX as STACK_LENGTH_INDEX, TYPE_INDEX as STACK_TYPE_INDEX, BASE_SEGMENT_LENGTH_INDEX, MAX_SEGMENTS_INDEX, MAX_SEGMENT_LENGTH_INDEX,
+	SEGMENT_START_INDEX, LEN_MASK as STACK_LENGTH_MASK,
+};
